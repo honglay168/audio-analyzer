@@ -157,5 +157,66 @@ stop.onclick = () => {
   }
 };
 </script>
-</body>
+  <div>
+  <button id="saveAudio" style="background:#2563eb">
+    រក្សាទុកសំឡេង
+  </button>
+  <button id="shareAudio" style="background:#9333ea">
+    ចែករំលែកសំឡេង
+  </button>
+</div>
+
+<script>
+async function getAudioFile() {
+  const audio = document.querySelector("audio");
+  if (!audio || !audio.src) {
+    alert("សូមថតសំឡេងជាមុន");
+    return null;
+  }
+
+  const blob = await fetch(audio.src).then(r => r.blob());
+  const type = blob.type || "audio/mp4";
+  const ext = type.includes("webm") ? "webm" :
+              type.includes("ogg") ? "ogg" :
+              type.includes("wav") ? "wav" : "m4a";
+
+  return new File([blob], "recording-" + Date.now() + "." + ext, {
+    type: type
+  });
+}
+
+document.getElementById("saveAudio").onclick = async () => {
+  try {
+    const file = await getAudioFile();
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    alert("មិនអាចរក្សាទុកសំឡេងបាន");
+  }
+};
+
+document.getElementById("shareAudio").onclick = async () => {
+  try {
+    const file = await getAudioFile();
+    if (!file) return;
+    if (navigator.canShare && navigator.canShare({files:[file]})) {
+      await navigator.share({files:[file]});
+    } else {
+      alert("សូមប្រើប៊ូតុងរក្សាទុកសំឡេង");
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      alert("សូមរក្សាទុកសំឡេងជាមុន");
+    }
+  }
+};
+</script>
+</body> 
 </html>
