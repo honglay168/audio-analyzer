@@ -218,5 +218,57 @@ document.getElementById("shareAudio").onclick = async () => {
   }
 };
 </script>
+  <div>
+  <h3>កំណត់ក្រុមសំឡេង</h3>
+
+  <button id="smallGroup"
+    style="background:#2563eb">
+    លេខតូច (1-3)
+  </button>
+
+  <button id="bigGroup"
+    style="background:#dc2626">
+    លេខធំ (4-6)
+  </button>
+
+  <p id="groupStatus"></p>
+</div>
+
+<script>
+async function saveGroup(group) {
+  try {
+    const file = await getAudioFile();
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = group + "-" + file.name;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 60000);
+
+    document.getElementById("groupStatus")
+      .textContent = group === "SMALL"
+      ? "បានបង្កើតឯកសារក្រុមលេខតូច"
+      : "បានបង្កើតឯកសារក្រុមលេខធំ";
+
+  } catch (e) {
+    alert("មិនអាចរក្សាទុកសំឡេងបាន");
+  }
+}
+
+document.getElementById("smallGroup")
+  .onclick = () => saveGroup("SMALL");
+
+document.getElementById("bigGroup")
+  .onclick = () => saveGroup("BIG");
+</script>
 </body> 
 </html>
