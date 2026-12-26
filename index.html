@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Analyzer</title>
+<style>
+body {
+  background: #101820;
+  color: white;
+  font-family: sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+button {
+  padding: 15px;
+  margin: 8px;
+  border: none;
+  border-radius: 12px;
+  font-size: 17px;
+  color: white;
+}
+#start { background: #16834b; }
+#stop { background: #c62828; }
+canvas {
+  width: 100%;
+  background: #000;
+  border-radius: 12px;
+}
+audio { width: 100%; }
+#freq {
+  font-size: 36px;
+  color: #4ade80;
+}
+</style>
+</head>
+<body>
+
+<h1>Audio Analyzer</h1>
+<p>កម្មវិធីថត និងវិភាគសំឡេង</p>
+
+<button id="start">ចាប់ផ្តើមថត</button>
+<button id="stop" disabled>បញ្ឈប់</button>
+
+<p id="status">ត្រៀមរួចរាល់</p>
+
+<h3>ប្រេកង់លេចធ្លោ</h3>
+<div id="freq">0 Hz</div>
+
+<canvas id="graph" width="600" height="240"></canvas>
+
+<h3>ស្តាប់សំឡេងដែលបានថត</h3>
+<audio id="player" controls></audio>
+
+<script>
+let stream, context, analyser, recorder;
+let frame, chunks = [], audioURL;
+const start = document.getElementById("start");
+const stop = document.getElementById("stop");
+const status = document.getElementById("status");
+const freq = document.getElementById("freq");
+const player = document.getElementById("player");
+const canvas = document.getElementById("graph");
+const ctx = canvas.getContext("2d");
+
+start.onclick = async () => {
+  start.disabled = true;
+  try {
+    context = new (window.AudioContext ||
+      window.webkitAudioContext)();
+    await context.resume();
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
+    analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+
+    const source =
+      context.createMediaStreamSource(stream);
+    source.connect(analyser);
+
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+
+    recorder.ondataavailable = e => {
+      if (e.data.size) chunks.push(e.data);
+    };
+
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, {
+        type: recorder.mimeType
+      });
+      if (audioURL) URL.revokeObjectURL(audioURL);
+      audioURL = URL.createObjectURL(blob);
+      player.src = audioURL;
+      stream.getTracks().forEach(t => t.stop());
+      context.close();
+      start.disabled = false;
+      status.textContent = "ថតរួចរាល់";
+    };
+
+    recorder.start();
+    stop.disabled = false;
+    status.textContent = "កំពុងថតសំឡេង...";
+    draw();
+
+  } catch (error) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (context) context.close();
+    start.disabled = false;
+    status.textContent = "មិនអាចថតបាន: " + error.message;
+  }
+};
+
+function draw() {
+  frame = requestAnimationFrame(draw);
+
+  const data = new Uint8Array(
+    analyser.frequencyBinCount
+  );
+
+  analyser.getByteFrequencyData(data);
+
+  let peak = 1;
+  for (let i = 2; i < data.length; i++) {
+    if (data[i] > data[peak]) peak = i;
+  }
+
+  const hz = Math.round(
+    peak * context.sampleRate / analyser.fftSize
+  );
+
+  freq.textContent = data[peak] > 0
+    ? hz + " Hz" : "0 Hz";
+
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < data.length; i++) {
+    const x = i * canvas.width / data.length;
+    const h = data[i] / 255 * canvas.height;
+
+    ctx.fillStyle = "#4ade80";
+    ctx.fillRect(x, canvas.height - h,
+      canvas.width / data.length, h);
+  }
+}
+
+stop.onclick = () => {
+  stop.disabled = true;
+  cancelAnimationFrame(frame);
+  if (recorder && recorder.state !== "inactive") {
+    recorder.stop();
+  }
+};
+</script>
+</body>
+</html>
